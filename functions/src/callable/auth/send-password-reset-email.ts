@@ -14,10 +14,12 @@ import { passwordResetEmailTemplate } from "../../lib/email/templates";
 import { enforceRateLimit, getClientIp } from "../../lib/rate-limit";
 
 interface SendPasswordResetEmailData {
-  email: string;
+  email: unknown;
 }
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// The longest valid email address (RFC 5321), as the app's forms allow.
+const MAX_EMAIL = 254;
 
 /**
  * Public callable (used from /forgot-password while signed out). Generates a
@@ -28,7 +30,13 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const sendPasswordResetEmail = onCall<SendPasswordResetEmailData>(
   callableOptions,
   async (request) => {
-    const email = (request.data?.email ?? "").trim().toLowerCase();
+    // A non-string or over-long value is refused like a malformed address
+    // (a non-string used to crash into an "internal" error).
+    const raw = request.data?.email;
+    const email =
+      typeof raw === "string" && raw.length <= MAX_EMAIL
+        ? raw.trim().toLowerCase()
+        : "";
     if (!email || !EMAIL_REGEX.test(email)) {
       throw new HttpsError(
         "invalid-argument",

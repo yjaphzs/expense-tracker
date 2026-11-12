@@ -11,13 +11,14 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Spinner } from "@/components/ui/spinner";
+import { newPasswordField } from "@/lib/auth-schemas";
 import { changePassword, reauthenticate } from "@/lib/firebase/auth";
 import { getAuthErrorMessage } from "@/lib/firebase/errors";
 
 const passwordSchema = z
   .object({
     currentPassword: z.string().min(1, "Enter your current password."),
-    newPassword: z.string().min(6, "Use at least 6 characters."),
+    newPassword: newPasswordField,
     confirmPassword: z.string().min(1, "Please confirm your new password."),
   })
   .refine((d) => d.newPassword === d.confirmPassword, {

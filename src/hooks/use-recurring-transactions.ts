@@ -1,13 +1,18 @@
 import { useCallback } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import type { RecurringTransaction, Transaction } from "@/types/transaction";
-import { dueDates, todayStr } from "@/lib/recurring-schedule";
+import { clampEndDate, dueDates, todayStr } from "@/lib/recurring-schedule";
 
 export type RecurringInput = Omit<RecurringTransaction, "id" | "lastProcessedDate" | "enabled">;
 
-/** Firestore rejects `undefined`, so an unset end date is left out entirely. */
-function withEndDate<T extends { endDate?: string }>(item: T): T {
-  if (item.endDate) return item;
+/**
+ * The end date is never before the start date (moving the start past it ends
+ * the item on its first day). Firestore rejects `undefined`, so an unset end
+ * date is left out entirely.
+ */
+function withEndDate<T extends { startDate: string; endDate?: string }>(item: T): T {
+  const endDate = clampEndDate(item.startDate, item.endDate);
+  if (endDate) return { ...item, endDate };
   const { endDate: _endDate, ...rest } = item;
   return rest as T;
 }

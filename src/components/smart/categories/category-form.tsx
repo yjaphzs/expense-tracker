@@ -4,8 +4,10 @@ import { useId, useState, type FormEvent } from "react";
 
 import { Field } from "@/components/smart/form/field";
 import { Input } from "@/components/ui/input";
+import { MAX_CATEGORY_NAME } from "@/config/limits";
 import { CATEGORY_ICON_CHOICES, DEFAULT_CATEGORY_ICON } from "@/lib/category-icons";
-import { MAX_CATEGORY_NAME, validateCategoryName } from "@/lib/categories";
+import { validateCategoryName } from "@/lib/categories";
+import { cleanText, typingText } from "@/lib/sanitize";
 import { cn } from "@/lib/utils";
 import type { CustomCategory, TransactionType } from "@/types/transaction";
 
@@ -28,7 +30,7 @@ export function CategoryForm({ formId, type, custom, editing, onSubmit }: Catego
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setTouched(true);
-    if (!error) onSubmit(name, icon);
+    if (!error) onSubmit(cleanText(name, MAX_CATEGORY_NAME), icon);
   };
 
   return (
@@ -39,7 +41,7 @@ export function CategoryForm({ formId, type, custom, editing, onSubmit }: Catego
           value={name}
           maxLength={MAX_CATEGORY_NAME}
           placeholder={type === "expense" ? "e.g. Pets, Rent, Coffee" : "e.g. Side hustle, Bonus"}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => setName(typingText(e.target.value, MAX_CATEGORY_NAME))}
           onBlur={() => setTouched(true)}
           aria-invalid={touched && !!error}
           aria-describedby={`${id}-error`}

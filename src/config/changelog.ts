@@ -23,6 +23,22 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.4.0",
+    date: "November 12, 2026",
+    title: "Cleaner, safer entries",
+    changes: [
+      { type: "improved", text: "Amount fields take only numbers: letters, signs, and extra dots are dropped as you type, and a pasted “₱1,234.50” just works." },
+      { type: "improved", text: "If an amount can't be saved, the field tells you the allowed range: 0.01 to 999,999,999.99." },
+      { type: "improved", text: "Names and descriptions drop hidden characters and extra spaces. Accents and emoji stay." },
+      { type: "improved", text: "Two wallets can't share a name anymore, so CSV imports always find the right one." },
+      { type: "improved", text: "Backups are checked item by item, and an error names the one to fix, like “Transaction 12 has an invalid amount.”" },
+      { type: "improved", text: "In CSV exports, text that starts with =, +, -, or @ can't run as a formula in Excel or Google Sheets." },
+      { type: "improved", text: "Email fields ignore extra spaces and capital letters." },
+      { type: "fixed", text: "A recurring item's end date can no longer fall before its start date." },
+      { type: "fixed", text: "CSV rows filed under the Transfer category go to Other instead of looking like transfers." },
+    ],
+  },
+  {
     version: "2.3.0",
     date: "November 7, 2026",
     title: "Make it yours",

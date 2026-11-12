@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { confirmPasswordReset } from "firebase/auth";
 
+import { newPasswordField } from "@/lib/auth-schemas";
 import { auth } from "@/lib/firebase/client";
 import { getAuthErrorMessage } from "@/lib/firebase/errors";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
@@ -14,7 +15,7 @@ import { Spinner } from "@/components/ui/spinner";
 
 const resetSchema = z
   .object({
-    password: z.string().min(6, "Use at least 6 characters."),
+    password: newPasswordField,
     confirmPassword: z.string().min(1, "Please confirm your password."),
   })
   .refine((data) => data.password === data.confirmPassword, {

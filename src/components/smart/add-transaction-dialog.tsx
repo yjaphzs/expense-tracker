@@ -19,7 +19,9 @@ import type { FormMode } from "@/components/smart/form/form-mode";
 import { EXPENSE_INCOME, TypeToggle } from "@/components/smart/form/type-toggle";
 import { useTransactionForm } from "@/components/smart/form/use-transaction-form";
 import { Input } from "@/components/ui/input";
+import { MAX_DESCRIPTION } from "@/config/limits";
 import { useTracker } from "@/context/tracker-context";
+import { typingText } from "@/lib/sanitize";
 
 const TITLES: Record<FormMode | "default", [string, string]> = {
   income: ["Add Income", "Record a new income transaction."],
@@ -34,7 +36,8 @@ const SUBMIT: Record<FormMode, string> = { income: "Add Income", expense: "Add E
 export default function TransactionDialog() {
   const { dialogs } = useTracker();
   const form = useTransactionForm();
-  const { mode, setMode, recurringType, setRecurringType, category, setCategory, amount, setAmount } = form.fields;
+  const { mode, setMode, recurringType, setRecurringType, category, setCategory, amount, setAmount, amountInvalid } =
+    form.fields;
   const { description, setDescription, date, setDate, walletId, setWalletId, frequency, setFrequency, endDate, setEndDate } =
     form.more;
   const id = useId();
@@ -74,15 +77,15 @@ export default function TransactionDialog() {
               <WalletSelect id={`${id}-wallet`} wallets={form.wallets} value={walletId} onChange={setWalletId} />
             </Field>
             <Field id={`${id}-amount`} label="Amount">
-              <AmountInput id={`${id}-amount`} value={amount} onChange={setAmount} />
+              <AmountInput id={`${id}-amount`} value={amount} onChange={setAmount} invalid={amountInvalid} />
             </Field>
             <Field id={`${id}-description`} label="Description" optional>
               <Input
                 id={`${id}-description`}
                 placeholder={mode === "recurring" ? "e.g. Weekly allowance" : "e.g. Lunch at cafe"}
                 value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                maxLength={100}
+                onChange={(e) => setDescription(typingText(e.target.value, MAX_DESCRIPTION))}
+                maxLength={MAX_DESCRIPTION}
               />
             </Field>
             {mode === "recurring" && (

@@ -21,9 +21,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
+import { MAX_EMAIL } from "@/config/limits";
 import { signOut } from "@/lib/firebase/auth";
 import { deleteAccount } from "@/lib/firebase/callable";
 import { getAuthErrorMessage } from "@/lib/firebase/errors";
+import { cleanEmail } from "@/lib/sanitize";
 
 /** Danger zone: delete the account after typing its email to confirm. */
 export function DeleteAccountCard({ user }: { user: User }) {
@@ -78,6 +80,7 @@ export function DeleteAccountCard({ user }: { user: User }) {
               onChange={(e) => setDeleteConfirm(e.target.value)}
               placeholder={user.email ?? ""}
               autoComplete="off"
+              maxLength={MAX_EMAIL}
             />
             <AlertDialogFooter>
               <AlertDialogCancel onClick={() => setDeleteConfirm("")}>
@@ -90,8 +93,7 @@ export function DeleteAccountCard({ user }: { user: User }) {
                 }}
                 disabled={
                   deleting ||
-                  deleteConfirm.trim().toLowerCase() !==
-                    (user.email ?? "").toLowerCase()
+                  cleanEmail(deleteConfirm) !== cleanEmail(user.email ?? "")
                 }
                 className="bg-destructive text-white hover:bg-destructive/90"
               >

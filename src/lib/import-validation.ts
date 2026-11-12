@@ -1,69 +1,54 @@
 import type { TrackerState } from "@/types";
-import { normalizeState } from "@/lib/tracker-state";
+import {
+  ImportError,
+  isObject,
+  readBudget,
+  readCategory,
+  readRecurring,
+  readTransaction,
+  readWallet,
+} from "@/lib/import-items";
 
-type Check = (value: unknown) => boolean;
+export { ImportError };
 
-const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
-const has = (v: Record<string, unknown>, key: string, type: "string" | "number" | "boolean") => typeof v[key] === type;
+type ItemReader<T> = (value: unknown, label: string) => T;
 
-const isTransaction: Check = (v) =>
-  isObject(v) &&
-  has(v, "id", "string") &&
-  has(v, "type", "string") &&
-  has(v, "category", "string") &&
-  has(v, "amount", "number") &&
-  has(v, "date", "string") &&
-  has(v, "walletId", "string");
-
-const isWallet: Check = (v) => isObject(v) && has(v, "id", "string") && has(v, "name", "string") && has(v, "type", "string");
-
-const isRecurring: Check = (v) =>
-  isObject(v) &&
-  has(v, "id", "string") &&
-  has(v, "type", "string") &&
-  has(v, "category", "string") &&
-  has(v, "amount", "number") &&
-  has(v, "frequency", "string");
-
-const isBudget: Check = (v) =>
-  isObject(v) && has(v, "id", "string") && has(v, "amount", "number") && (v.category === undefined || has(v, "category", "string"));
-
-const isCategory: Check = (v) =>
-  isObject(v) && has(v, "id", "string") && has(v, "name", "string") && has(v, "type", "string") && has(v, "icon", "string");
-
-// Required in every backup; budgets and categories (2.2.0+) may be missing.
-const REQUIRED: [keyof TrackerState, Check][] = [
-  ["transactions", isTransaction],
-  ["wallets", isWallet],
-  ["recurring", isRecurring],
-];
-const OPTIONAL: [keyof TrackerState, Check][] = [
-  ["budgets", isBudget],
-  ["categories", isCategory],
-];
-
-export class ImportError extends Error {}
+/** Checks and cleans every item of one list; ids must be unique within it. */
+function readList<T extends { id: string }>(items: unknown[], noun: string, read: ItemReader<T>): T[] {
+  const seen = new Set<string>();
+  return items.map((raw, index) => {
+    const label = `${noun} ${index + 1}`;
+    const item = read(raw, label);
+    if (seen.has(item.id)) throw new ImportError(`${label} has the same id as another ${noun.toLowerCase()}.`);
+    seen.add(item.id);
+    return item;
+  });
+}
 
 /**
- * Checks a parsed backup (JSON file or QR payload) and returns a full state.
- * Throws ImportError naming the first problem. `fallbackAutosave` is used when
- * the payload has no autosave flag (QR payloads may not).
+ * Checks a parsed backup (JSON file or QR payload) and returns a full state
+ * built from checked, cleaned items (unknown keys are dropped). Throws an
+ * ImportError naming the first problem, e.g. "Transaction 12 has an invalid
+ * amount." `fallbackAutosave` is used when the payload has no autosave flag
+ * (QR payloads may not).
  */
 export function validateBackup(parsed: unknown, fallbackAutosave?: boolean): TrackerState {
   if (!isObject(parsed)) throw new ImportError("This file isn't an Expense Tracker backup.");
-  for (const [field, check] of REQUIRED) {
+  // Transactions, wallets and recurring are in every backup; budgets and categories (2.2.0+) may be missing.
+  const list = <T extends { id: string }>(field: keyof TrackerState, noun: string, read: ItemReader<T>, optional = false) => {
     const value = parsed[field];
-    if (!Array.isArray(value) || !value.every(check)) throw new ImportError(`Missing or invalid "${field}".`);
-  }
-  for (const [field, check] of OPTIONAL) {
-    const value = parsed[field];
-    if (value !== undefined && (!Array.isArray(value) || !value.every(check))) {
-      throw new ImportError(`Invalid "${field}".`);
-    }
-  }
+    if (optional && value === undefined) return [];
+    if (!Array.isArray(value)) throw new ImportError(optional ? `Invalid "${field}".` : `Missing or invalid "${field}".`);
+    return readList(value, noun, read);
+  };
+  const transactions = list("transactions", "Transaction", readTransaction);
+  const wallets = list("wallets", "Wallet", readWallet);
+  const recurring = list("recurring", "Recurring item", readRecurring);
+  const budgets = list("budgets", "Budget", readBudget, true);
+  const categories = list("categories", "Category", readCategory, true);
   const autosave = typeof parsed.autosave === "boolean" ? parsed.autosave : fallbackAutosave;
   if (typeof autosave !== "boolean") throw new ImportError(`Missing or invalid "autosave".`);
-  return { ...normalizeState(parsed), autosave };
+  return { transactions, recurring, wallets, budgets, categories, autosave };
 }
 
 /** The backup file's contents: every field, pretty-printed. */

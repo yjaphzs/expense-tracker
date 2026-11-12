@@ -4,7 +4,7 @@ import { toast } from "sonner";
 
 import type { TrackerData } from "@/hooks/use-tracker-data";
 import type { CsvImportResult } from "@/lib/csv-transactions";
-import { downloadFile, pickTextFile } from "@/lib/download";
+import { downloadFile, FileTooLargeError, pickTextFile } from "@/lib/download";
 import { ImportError, serializeBackup, validateBackup } from "@/lib/import-validation";
 import { todayStr } from "@/lib/recurring-schedule";
 import type { TrackerState } from "@/types";
@@ -36,14 +36,15 @@ export function useDataActions(data: TrackerData) {
   };
 
   const importBackup = async () => {
-    const file = await pickTextFile(".json,application/json");
-    if (!file) return;
     try {
+      const file = await pickTextFile(".json,application/json");
+      if (!file) return;
       data.replaceAll(validateBackup(JSON.parse(file.text)));
       toast.success("Backup imported");
     } catch (err) {
+      const named = err instanceof ImportError || err instanceof FileTooLargeError;
       toast.error("Couldn't import that file", {
-        description: err instanceof ImportError ? err.message : "It isn't a valid Expense Tracker backup.",
+        description: named ? err.message : "It isn't a valid Expense Tracker backup.",
       });
     }
   };

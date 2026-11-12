@@ -4,12 +4,14 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { CheckCircle2Icon, MailWarningIcon } from "lucide-react";
 
+import { MAX_DISPLAY_NAME } from "@/config/limits";
 import { useAuth } from "@/context/auth-provider";
 import { updateProfile } from "@/lib/firebase/auth";
 import { updateUserProfile } from "@/lib/firebase/firestore";
 import { uploadAvatar } from "@/lib/firebase/storage";
 import { deliverVerificationEmail } from "@/lib/firebase/email-delivery";
 import { getAuthErrorMessage } from "@/lib/firebase/errors";
+import { cleanText, typingText } from "@/lib/sanitize";
 import { AvatarCropperField } from "@/components/avatar-cropper-field";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -65,11 +67,12 @@ export function ProfileTab() {
 
   async function handleSaveName() {
     if (!user) return;
-    const name = displayName.trim();
+    const name = cleanText(displayName, MAX_DISPLAY_NAME);
     setSavingName(true);
     try {
       await updateProfile(user, { displayName: name || null });
       await updateUserProfile(user.uid, { displayName: name || null });
+      setDisplayName(name);
       toast.success("Name updated.");
     } catch (err) {
       toast.error(getAuthErrorMessage(err));
@@ -82,7 +85,7 @@ export function ProfileTab() {
     setResending(true);
     try {
       await deliverVerificationEmail();
-      toast.success("Verification email sent — check your inbox.");
+      toast.success("Verification email sent. Check your inbox.");
     } catch (err) {
       toast.error(getAuthErrorMessage(err));
     } finally {
@@ -90,7 +93,7 @@ export function ProfileTab() {
     }
   }
 
-  const nameUnchanged = displayName.trim() === (user.displayName ?? "");
+  const nameUnchanged = cleanText(displayName, MAX_DISPLAY_NAME) === (user.displayName ?? "");
 
   return (
     <Card>
@@ -148,7 +151,8 @@ export function ProfileTab() {
             <Input
               id="display-name"
               value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
+              onChange={(e) => setDisplayName(typingText(e.target.value, MAX_DISPLAY_NAME))}
+              maxLength={MAX_DISPLAY_NAME}
               placeholder="Your name"
               disabled={savingName}
             />

@@ -9,7 +9,12 @@ import {
 import { db } from './client';
 import type { User } from './auth';
 import type { TrackerState, UserProfile } from '@/types';
+import { MAX_DISPLAY_NAME } from '@/config/limits';
+import { cleanText } from '@/lib/sanitize';
 import { emptyState, normalizeState } from '@/lib/tracker-state';
+
+// Matches the size checks in firestore.rules, so a long Google profile can't block sign-in.
+const MAX_PHOTO_URL = 2048;
 
 // ── Document references ─────────────────────────────────────────────────────
 export function userProfileRef(uid: string): DocumentReference {
@@ -28,19 +33,21 @@ export async function getUserProfile(uid: string): Promise<UserProfile | null> {
 }
 
 /**
- * Creates the profile document on first sign-in if it's missing. Idempotent —
- * safe to call after every login. Returns nothing; the live subscription in the
- * AuthProvider picks up the change.
+ * Creates the profile document on first sign-in if it's missing. Idempotent,
+ * so it's safe to call after every login. Returns nothing; the live
+ * subscription in the AuthProvider picks up the change. The provider's name
+ * is cleaned and capped first (Google names can be long or carry odd characters).
  */
 export async function ensureUserProfile(user: User): Promise<void> {
   const ref = userProfileRef(user.uid);
   const snap = await getDoc(ref);
   if (snap.exists()) return;
 
+  const photoURL = user.photoURL && user.photoURL.length <= MAX_PHOTO_URL ? user.photoURL : null;
   await setDoc(ref, {
     email: user.email ?? '',
-    displayName: user.displayName ?? null,
-    photoURL: user.photoURL ?? null,
+    displayName: cleanText(user.displayName ?? '', MAX_DISPLAY_NAME) || null,
+    photoURL,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });

@@ -3,8 +3,22 @@
  * and quotes inside are doubled. Lines end in CRLF, which Excel expects.
  */
 
+// A cell starting with one of these runs as a formula in Excel and Google Sheets.
+const FORMULA_START = /^[=+\-@\t\r]/;
+
+/** Text a spreadsheet would run as a formula gets a leading `'`, so it shows as typed. */
+export function guardFormula(text: string): string {
+  return FORMULA_START.test(text) ? `'${text}` : text;
+}
+
+/** Undoes `guardFormula` when reading a file back in. */
+export function unguardFormula(text: string): string {
+  return text.startsWith("'") && FORMULA_START.test(text.slice(1)) ? text.slice(1) : text;
+}
+
+// Numbers are written as they are; text is guarded against formula injection.
 function escapeField(value: string | number): string {
-  const text = String(value);
+  const text = typeof value === "number" ? String(value) : guardFormula(value);
   return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 

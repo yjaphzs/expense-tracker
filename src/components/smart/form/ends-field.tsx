@@ -2,7 +2,7 @@
 
 import { DatePickerField } from "@/components/shared/date-picker-field";
 import { TypeToggle } from "@/components/smart/form/type-toggle";
-import { addInterval } from "@/lib/recurring-schedule";
+import { addInterval, clampEndDate } from "@/lib/recurring-schedule";
 import type { RecurrenceFrequency } from "@/types/transaction";
 
 interface EndsFieldProps {
@@ -14,7 +14,10 @@ interface EndsFieldProps {
   onChange: (value: string | undefined) => void;
 }
 
-/** "Ends: Never / On date" for recurring items (subscriptions and installments end). */
+/**
+ * "Ends: Never / On date" for recurring items (subscriptions and installments
+ * end). The date is never before the start; saving clamps it the same way.
+ */
 export function EndsField({ id, startDate, frequency, value, onChange }: EndsFieldProps) {
   return (
     <div className="flex flex-col gap-2">
@@ -35,7 +38,12 @@ export function EndsField({ id, startDate, frequency, value, onChange }: EndsFie
           <label htmlFor={id} className="sr-only">
             End date
           </label>
-          <DatePickerField id={id} value={value < startDate ? startDate : value} onChange={onChange} min={startDate} />
+          <DatePickerField
+            id={id}
+            value={clampEndDate(startDate, value) ?? startDate}
+            onChange={(next) => onChange(clampEndDate(startDate, next))}
+            min={startDate}
+          />
         </>
       )}
     </div>

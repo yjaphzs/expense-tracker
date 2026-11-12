@@ -6,6 +6,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
+import { MAX_EMAIL } from "@/config/limits";
+import { emailField } from "@/lib/auth-schemas";
 import { signIn, signInWithGoogle } from "@/lib/firebase/auth";
 import { getAuthErrorMessage } from "@/lib/firebase/errors";
 import {
@@ -21,11 +23,9 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { GoogleIcon } from "@/components/google-icon";
 
+// No maximum on the password here, so accounts made before the cap still sign in.
 const loginSchema = z.object({
-  email: z
-    .string()
-    .min(1, "Email is required.")
-    .email("Enter a valid email address."),
+  email: emailField,
   password: z.string().min(1, "Password is required."),
 });
 type LoginSchema = z.infer<typeof loginSchema>;
@@ -78,6 +78,7 @@ export function LoginForm() {
             placeholder="email@example.com"
             aria-invalid={!!errors.email}
             autoComplete="email"
+            maxLength={MAX_EMAIL}
             disabled={busy}
             {...register("email")}
           />

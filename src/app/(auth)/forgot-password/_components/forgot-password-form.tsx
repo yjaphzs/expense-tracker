@@ -7,6 +7,8 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { ArrowLeftIcon, MailCheckIcon, MailQuestionIcon } from "lucide-react";
 
+import { MAX_EMAIL } from "@/config/limits";
+import { emailField } from "@/lib/auth-schemas";
 import { deliverPasswordReset } from "@/lib/firebase/email-delivery";
 import { getAuthErrorMessage } from "@/lib/firebase/errors";
 import {
@@ -19,12 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 
-const forgotSchema = z.object({
-  email: z
-    .string()
-    .min(1, "Email is required.")
-    .email("Enter a valid email address."),
-});
+const forgotSchema = z.object({ email: emailField });
 type ForgotSchema = z.infer<typeof forgotSchema>;
 
 export function ForgotPasswordForm() {
@@ -58,7 +55,7 @@ export function ForgotPasswordForm() {
           </p>
           <ul className="list-disc space-y-0.5 pl-4">
             <li>Check your spam or junk folder.</li>
-            <li>Wait a minute — delivery can take a moment.</li>
+            <li>Wait a minute. Delivery can take a moment.</li>
             <li>Confirm the address is correct and try again.</li>
           </ul>
         </div>
@@ -79,7 +76,7 @@ export function ForgotPasswordForm() {
   }
 
   async function onSubmit(values: ForgotSchema) {
-    const email = values.email.trim().toLowerCase();
+    const { email } = values; // trimmed and lowercased by emailField
     try {
       await deliverPasswordReset(email);
       setSubmittedEmail(email);
@@ -109,6 +106,7 @@ export function ForgotPasswordForm() {
             type="email"
             placeholder="email@example.com"
             autoComplete="email"
+            maxLength={MAX_EMAIL}
             aria-invalid={!!errors.email}
             disabled={isSubmitting}
             {...register("email")}

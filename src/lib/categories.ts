@@ -6,8 +6,8 @@ import type {
   TransactionType,
 } from "@/types/transaction";
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, TRANSFER_CATEGORY } from "@/types/transaction";
-
-export const MAX_CATEGORY_NAME = 24;
+import { MAX_CATEGORY_NAME } from "@/config/limits";
+import { cleanText } from "@/lib/sanitize";
 
 export function builtInCategories(type: TransactionType): readonly string[] {
   return type === "expense" ? EXPENSE_CATEGORIES : INCOME_CATEGORIES;
@@ -23,17 +23,17 @@ export function categoryNames(type: TransactionType, custom: CustomCategory[]): 
   return [...builtIns, ...mine, "Other"];
 }
 
-/** Why a name can't be used (empty, too long, or taken for this type), or null if it's fine. */
+/** Why a name can't be used (empty once cleaned, too long, or taken for this type), or null if it's fine. */
 export function validateCategoryName(
   name: string,
   type: TransactionType,
   custom: CustomCategory[],
   excludeId?: string,
 ): string | null {
-  const trimmed = name.trim();
-  if (!trimmed) return "Enter a name.";
-  if (trimmed.length > MAX_CATEGORY_NAME) return `Use ${MAX_CATEGORY_NAME} characters or fewer.`;
-  const lower = trimmed.toLowerCase();
+  const clean = cleanText(name);
+  if (!clean) return "Enter a name.";
+  if (Array.from(clean).length > MAX_CATEGORY_NAME) return `Use ${MAX_CATEGORY_NAME} characters or fewer.`;
+  const lower = clean.toLowerCase();
   const taken =
     lower === TRANSFER_CATEGORY.toLowerCase() ||
     builtInCategories(type).some((c) => c.toLowerCase() === lower) ||

@@ -17,8 +17,11 @@ import { AmountInput, Field } from "@/components/smart/form/field";
 import { CategorySelect, FrequencySelect, WalletSelect } from "@/components/smart/form/form-selects";
 import { EXPENSE_INCOME, TypeToggle } from "@/components/smart/form/type-toggle";
 import { Input } from "@/components/ui/input";
+import { MAX_DESCRIPTION } from "@/config/limits";
 import { useTracker } from "@/context/tracker-context";
+import { parseAmount } from "@/lib/amount";
 import { todayStr } from "@/lib/recurring-schedule";
+import { cleanText, typingText } from "@/lib/sanitize";
 import type { RecurrenceFrequency, TransactionType } from "@/types/transaction";
 
 /** Edit a recurring item (new ones are added from the transaction form). */
@@ -48,17 +51,17 @@ export default function EditRecurringDialog() {
     setWalletId(editing.walletId);
   }, [open, editing]);
 
-  const parsedAmount = parseFloat(amount);
-  const valid = !!category && !!walletId && parsedAmount > 0;
+  const parsedAmount = parseAmount(amount);
+  const valid = !!category && !!walletId && parsedAmount !== null;
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
-    if (!valid || !editing) return;
+    if (!valid || parsedAmount === null || !editing) return;
     actions.editRecurring(editing.id, {
       type,
       category,
       amount: parsedAmount,
-      description: description.trim(),
+      description: cleanText(description, MAX_DESCRIPTION),
       frequency,
       startDate,
       endDate,
@@ -92,15 +95,15 @@ export default function EditRecurringDialog() {
               <WalletSelect id={`${id}-wallet`} wallets={data.wallets} value={walletId} onChange={setWalletId} />
             </Field>
             <Field id={`${id}-amount`} label="Amount">
-              <AmountInput id={`${id}-amount`} value={amount} onChange={setAmount} />
+              <AmountInput id={`${id}-amount`} value={amount} onChange={setAmount} invalid={parsedAmount === null} />
             </Field>
             <Field id={`${id}-description`} label="Description" optional>
               <Input
                 id={`${id}-description`}
                 placeholder="e.g. Weekly allowance from parents"
                 value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                maxLength={100}
+                onChange={(e) => setDescription(typingText(e.target.value, MAX_DESCRIPTION))}
+                maxLength={MAX_DESCRIPTION}
               />
             </Field>
             <Field id={`${id}-frequency`} label="Frequency">
