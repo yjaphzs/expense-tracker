@@ -13,6 +13,7 @@ import {
 import { FormDialogActions } from "@/components/shared/form-dialog-actions";
 import { Input } from "@/components/ui/input";
 import { useCategoryIcon, useTracker } from "@/context/tracker-context";
+import { parseAmount, typingAmount } from "@/lib/amount";
 import { categoryNames } from "@/lib/categories";
 import type { Budget } from "@/types/transaction";
 
@@ -27,13 +28,12 @@ function AmountRow({ id, label, icon, value, onChange }: { id: string; label: st
       </label>
       <Input
         id={id}
-        type="number"
+        type="text"
         inputMode="decimal"
-        min="0"
-        step="0.01"
+        autoComplete="off"
         placeholder="No limit"
         value={value}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e) => onChange(typingAmount(e.target.value))}
         className="w-36 font-mono max-md:h-10"
       />
     </div>
@@ -62,8 +62,9 @@ export default function BudgetsDialog() {
     const existing = new Map(data.budgets.map((b) => [b.category ?? TOTAL, b.id]));
     const budgets: Budget[] = [];
     for (const [key, raw] of Object.entries(draft)) {
-      const amount = Math.round(parseFloat(raw) * 100) / 100;
-      if (!(amount > 0) || (key !== TOTAL && !categories.includes(key))) continue;
+      // Blank (or 0) means no limit.
+      const amount = parseAmount(raw);
+      if (amount === null || (key !== TOTAL && !categories.includes(key))) continue;
       const budget: Budget = { id: existing.get(key) ?? crypto.randomUUID(), amount };
       if (key !== TOTAL) budget.category = key;
       budgets.push(budget);

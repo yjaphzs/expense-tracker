@@ -1,7 +1,10 @@
-import { parseCsv, toCsv } from "@/lib/csv";
-import { builtInCategories, MAX_CATEGORY_NAME } from "@/lib/categories";
+import { MAX_CATEGORY_NAME, MAX_DESCRIPTION, MAX_WALLET_NAME } from "@/config/limits";
+import { parseAmount } from "@/lib/amount";
+import { parseCsv, toCsv, unguardFormula } from "@/lib/csv";
+import { builtInCategories } from "@/lib/categories";
+import { cleanText } from "@/lib/sanitize";
 import type { CustomCategory, Transaction, TransactionType, Wallet } from "@/types/transaction";
-import { isTransfer } from "@/types/transaction";
+import { isTransfer, TRANSFER_CATEGORY } from "@/types/transaction";
 
 export const CSV_COLUMNS = ["Date", "Type", "Category", "Description", "Amount", "Wallet"] as const;
 
@@ -40,9 +43,12 @@ function parseDate(value: string): string | null {
   return `${y}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`;
 }
 
-function parseAmount(value: string): number | null {
-  const amount = Math.abs(Number(value.replace(/[₱,\s]|PHP/gi, "")));
-  return Number.isFinite(amount) && amount > 0 ? Math.round(amount * 100) / 100 : null;
+/**
+ * "1234.50", "₱1,234.50", "PHP 50", or "-50" as some bank exports write
+ * spending (the sign is dropped). Only plain decimals: "1e3" isn't an amount.
+ */
+function csvAmount(value: string): number | null {
+  return parseAmount(value.replace(/[₱,\s]|PHP/gi, "").replace(/^[-+]/, ""));
 }
 
 /**
@@ -67,16 +73,16 @@ export function parseTransactionsCsv(text: string, wallets: Wallet[], custom: Cu
 
   rows.forEach((cells, i) => {
     const row = i + 2; // 1-based, after the header
-    const cell = (at: number) => (at >= 0 ? (cells[at] ?? "").trim() : "");
+    const cell = (at: number) => (at >= 0 ? unguardFormula((cells[at] ?? "").trim()) : "");
     const rawType = cell(col.type).toLowerCase();
     if (rawType.startsWith("transfer")) return result.skipped.push({ row, reason: "transfers aren't imported" });
     if (rawType !== "income" && rawType !== "expense") return result.skipped.push({ row, reason: "type must be Income or Expense" });
     const type = rawType as TransactionType;
     const date = parseDate(cell(col.date));
     if (!date) return result.skipped.push({ row, reason: "date isn't YYYY-MM-DD or M/D/YYYY" });
-    const amount = parseAmount(cell(col.amount));
+    const amount = csvAmount(cell(col.amount));
     if (amount === null) return result.skipped.push({ row, reason: "missing or invalid amount" });
-    const walletName = cell(col.wallet);
+    const walletName = cleanText(cell(col.wallet), MAX_WALLET_NAME);
     if (!walletName) return result.skipped.push({ row, reason: "missing wallet" });
 
     let walletId = walletByName.get(walletName.toLowerCase());
@@ -87,14 +93,17 @@ export function parseTransactionsCsv(text: string, wallets: Wallet[], custom: Cu
       walletId = wallet.id;
     }
 
-    const rawCategory = cell(col.category).slice(0, MAX_CATEGORY_NAME) || "Other";
+    // "Transfer" marks transfer legs, so an income or expense filed under it goes to Other.
+    const named = cleanText(cell(col.category), MAX_CATEGORY_NAME);
+    const rawCategory = !named || named.toLowerCase() === TRANSFER_CATEGORY.toLowerCase() ? "Other" : named;
     let category = knownCategory(type, rawCategory);
     if (!category) {
       result.newCategories.push({ id: crypto.randomUUID(), name: rawCategory, type, icon: "other" });
       category = rawCategory;
     }
 
-    result.transactions.push({ type, category, amount, date, walletId, description: cell(col.description).slice(0, 100) });
+    const description = cleanText(cell(col.description), MAX_DESCRIPTION);
+    result.transactions.push({ type, category, amount, date, walletId, description });
   });
   return result;
 }

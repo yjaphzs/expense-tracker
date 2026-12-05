@@ -7,6 +7,7 @@ import { FilterSheet } from "@/components/smart/filters/filter-sheet";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { MAX_SEARCH } from "@/config/limits";
 import {
   activeFilterCount,
   DATE_PRESET_LABELS,
@@ -55,6 +56,7 @@ export function TransactionFilterBar({ filter, onChange, categories, wallets, re
             type="search"
             aria-label={placeholder}
             placeholder={placeholder}
+            maxLength={MAX_SEARCH}
             value={filter.query}
             onChange={(e) => onChange({ ...filter, query: e.target.value })}
             className="pr-9 pl-9 max-md:h-10"

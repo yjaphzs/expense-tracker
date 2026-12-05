@@ -3,10 +3,13 @@
 import { useEffect, useState } from "react";
 
 import type { FormMode } from "@/components/smart/form/form-mode";
+import { MAX_DESCRIPTION, MAX_STORED_DESCRIPTION } from "@/config/limits";
 import { useTracker } from "@/context/tracker-context";
+import { parseAmount } from "@/lib/amount";
 import { categoryNames } from "@/lib/categories";
 import { recallEntry } from "@/lib/form-memory";
 import { todayStr } from "@/lib/recurring-schedule";
+import { cleanText } from "@/lib/sanitize";
 import type { RecurrenceFrequency, TransactionType } from "@/types/transaction";
 
 /** State and submit for the Add/Edit transaction form (one-off or recurring). */
@@ -69,12 +72,13 @@ export function useTransactionForm() {
     recall(next);
   };
 
-  const parsedAmount = parseFloat(amount);
-  const valid = !!category && !!walletId && parsedAmount > 0;
+  const parsedAmount = parseAmount(amount);
+  const amountInvalid = parsedAmount === null;
+  const valid = !!category && !!walletId && !amountInvalid;
 
   const submit = () => {
-    if (!valid) return;
-    const base = { category, amount: parsedAmount, description: description.trim(), walletId };
+    if (!valid || parsedAmount === null) return;
+    const base = { category, amount: parsedAmount, description: cleanText(description, mode === "recurring" ? MAX_DESCRIPTION : MAX_STORED_DESCRIPTION), walletId };
     if (mode === "recurring") {
       actions.addRecurring({ ...base, type: recurringType, frequency, startDate: date, endDate });
     } else if (editing) {
@@ -93,7 +97,7 @@ export function useTransactionForm() {
     type,
     valid,
     submit,
-    fields: { mode, setMode, recurringType, setRecurringType, category, setCategory, amount, setAmount },
+    fields: { mode, setMode, recurringType, setRecurringType, category, setCategory, amount, setAmount, amountInvalid },
     more: { description, setDescription, date, setDate, walletId, setWalletId, frequency, setFrequency, endDate, setEndDate },
   };
 }

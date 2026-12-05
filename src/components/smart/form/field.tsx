@@ -1,8 +1,9 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import { Input } from "@/components/ui/input";
+import { AMOUNT_HINT, typingAmount } from "@/lib/amount";
 
 interface FieldProps {
   id: string;
@@ -27,22 +28,38 @@ interface AmountInputProps {
   id: string;
   value: string;
   onChange: (value: string) => void;
+  /** The value can't be saved: once the field is left, it's marked and the allowed range shows. */
+  invalid?: boolean;
 }
 
-/** Peso amount with the decimal keypad on phones. */
-export function AmountInput({ id, value, onChange }: AmountInputProps) {
+/**
+ * Peso amount with the decimal keypad on phones. A text field, so stray
+ * characters (letters, signs, "e", extra dots) are dropped as you type.
+ */
+export function AmountInput({ id, value, onChange, invalid }: AmountInputProps) {
+  const [touched, setTouched] = useState(false);
+  const showHint = !!invalid && touched;
   return (
-    <Input
-      id={id}
-      type="number"
-      inputMode="decimal"
-      step="0.01"
-      min="0.01"
-      placeholder="0.00"
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      required
-      className="font-mono"
-    />
+    <>
+      <Input
+        id={id}
+        type="text"
+        inputMode="decimal"
+        autoComplete="off"
+        placeholder="0.00"
+        value={value}
+        onChange={(e) => onChange(typingAmount(e.target.value))}
+        onBlur={() => setTouched(true)}
+        aria-invalid={showHint || undefined}
+        aria-describedby={showHint ? `${id}-hint` : undefined}
+        required
+        className="font-mono"
+      />
+      {showHint && (
+        <p id={`${id}-hint`} className="text-xs text-destructive">
+          {AMOUNT_HINT}
+        </p>
+      )}
+    </>
   );
 }

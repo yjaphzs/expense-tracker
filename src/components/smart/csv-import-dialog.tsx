@@ -15,7 +15,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { useTracker } from "@/context/tracker-context";
 import { CsvFormatError, parseTransactionsCsv, type CsvImportResult } from "@/lib/csv-transactions";
-import { pickTextFile } from "@/lib/download";
+import { FileTooLargeError, pickTextFile } from "@/lib/download";
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -33,15 +33,16 @@ export default function CsvImportDialog() {
   }, [dialogs.csvOpen]);
 
   const choose = async () => {
-    const file = await pickTextFile(".csv,text/csv");
-    if (!file) return;
-    setFileName(file.name);
     try {
+      const file = await pickTextFile(".csv,text/csv");
+      if (!file) return;
+      setFileName(file.name);
       setResult(parseTransactionsCsv(file.text, data.wallets, data.categories));
       setError(null);
     } catch (err) {
       setResult(null);
-      setError(err instanceof CsvFormatError ? err.message : "That file couldn't be read as CSV.");
+      const named = err instanceof CsvFormatError || err instanceof FileTooLargeError;
+      setError(named ? err.message : "That file couldn't be read as CSV.");
     }
   };
 

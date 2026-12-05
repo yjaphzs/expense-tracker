@@ -15,28 +15,38 @@ import { FormDialogActions } from "@/components/shared/form-dialog-actions";
 import { Field } from "@/components/smart/form/field";
 import { TypeToggle } from "@/components/smart/form/type-toggle";
 import { Input } from "@/components/ui/input";
+import { MAX_WALLET_NAME } from "@/config/limits";
 import { useTracker } from "@/context/tracker-context";
+import { cleanText, typingText } from "@/lib/sanitize";
+import { validateWalletName } from "@/lib/wallets";
 import type { WalletType } from "@/types/transaction";
 
-/** Add a wallet, or change one's name and type. */
+/** Add a wallet, or change one's name and type. Names are unique, ignoring case. */
 export default function WalletFormDialog() {
-  const { dialogs, actions } = useTracker();
+  const { data, dialogs, actions } = useTracker();
   const { open, editing } = dialogs.walletForm;
   const id = useId();
   const [name, setName] = useState("");
   const [type, setType] = useState<WalletType>("e-wallet-card");
+  const [touched, setTouched] = useState(false);
+  const error = validateWalletName(name, data.wallets, editing);
+  // A taken name shows as you type; "Enter a name." waits until the field is left.
+  const shownError = touched || name.trim() ? error : null;
 
   useEffect(() => {
     if (!open) return;
     setName(editing?.name ?? "");
     setType(editing?.type ?? "e-wallet-card");
+    setTouched(false);
   }, [open, editing]);
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
-    if (!name.trim()) return;
-    if (editing) actions.editWallet(editing.id, { name, type });
-    else actions.addWallet(name, type);
+    setTouched(true);
+    if (error) return;
+    const clean = cleanText(name, MAX_WALLET_NAME);
+    if (editing) actions.editWallet(editing.id, { name: clean, type });
+    else actions.addWallet(clean, type);
     dialogs.setWalletFormOpen(false);
   };
 
@@ -65,14 +75,20 @@ export default function WalletFormDialog() {
                 id={`${id}-name`}
                 placeholder={type === "cash" ? "e.g. Petty Cash" : "e.g. GCash, Maya, BDO Credit Card"}
                 value={name}
-                onChange={(e) => setName(e.target.value)}
-                maxLength={30}
+                onChange={(e) => setName(typingText(e.target.value, MAX_WALLET_NAME))}
+                onBlur={() => setTouched(true)}
+                maxLength={MAX_WALLET_NAME}
+                aria-invalid={!!shownError}
+                aria-describedby={`${id}-error`}
                 required
               />
+              <p id={`${id}-error`} className="min-h-4 text-xs text-destructive">
+                {shownError}
+              </p>
             </Field>
           </form>
         </ResponsiveDialogBody>
-        <FormDialogActions formId={id} submitLabel={editing ? "Save Changes" : "Add"} disabled={!name.trim()} />
+        <FormDialogActions formId={id} submitLabel={editing ? "Save Changes" : "Add"} disabled={!!error} />
       </ResponsiveDialogContent>
     </ResponsiveDialog>
   );

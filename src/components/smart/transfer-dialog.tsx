@@ -16,9 +16,12 @@ import { FormDialogActions } from "@/components/shared/form-dialog-actions";
 import { AmountInput, Field } from "@/components/smart/form/field";
 import { WalletSelect } from "@/components/smart/form/form-selects";
 import { Input } from "@/components/ui/input";
+import { MAX_DESCRIPTION } from "@/config/limits";
 import { useTracker } from "@/context/tracker-context";
+import { parseAmount } from "@/lib/amount";
 import { recallTransfer } from "@/lib/form-memory";
 import { todayStr } from "@/lib/recurring-schedule";
+import { cleanText, typingText } from "@/lib/sanitize";
 import { defaultTransferDescription, transferInputFrom } from "@/lib/transfers";
 
 /** Move money between two wallets, or edit an existing transfer (both sides change together). */
@@ -57,13 +60,14 @@ export default function TransferDialog() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, editing]);
 
-  const parsedAmount = parseFloat(amount);
-  const valid = !!fromWalletId && !!toWalletId && fromWalletId !== toWalletId && parsedAmount > 0;
+  const parsedAmount = parseAmount(amount);
+  const valid = !!fromWalletId && !!toWalletId && fromWalletId !== toWalletId && parsedAmount !== null;
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
-    if (!valid) return;
-    const input = { fromWalletId, toWalletId, amount: parsedAmount, description: description.trim(), date };
+    if (!valid || parsedAmount === null) return;
+    const clean = cleanText(description, MAX_DESCRIPTION);
+    const input = { fromWalletId, toWalletId, amount: parsedAmount, description: clean, date };
     actions.saveTransfer(input, input.description || defaultTransferDescription(wallets, input), editing);
     dialogs.setTransferOpen(false);
   };
@@ -110,7 +114,7 @@ export default function TransferDialog() {
               </div>
             </div>
             <Field id={`${id}-amount`} label="Amount">
-              <AmountInput id={`${id}-amount`} value={amount} onChange={setAmount} />
+              <AmountInput id={`${id}-amount`} value={amount} onChange={setAmount} invalid={parsedAmount === null} />
             </Field>
             <Field id={`${id}-date`} label="Date">
               <DatePickerField id={`${id}-date`} value={date} onChange={setDate} />
@@ -120,8 +124,8 @@ export default function TransferDialog() {
                 id={`${id}-description`}
                 placeholder="e.g. Move savings to cash"
                 value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                maxLength={100}
+                onChange={(e) => setDescription(typingText(e.target.value, MAX_DESCRIPTION))}
+                maxLength={MAX_DESCRIPTION}
               />
             </Field>
           </form>

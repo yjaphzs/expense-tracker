@@ -26,6 +26,42 @@ service cloud.firestore {
       return !('appearance' in data) || data.appearance == null || isValidAppearance(data.appearance);
     }
 
+    // The keys this write adds, changes or removes (every key on create).
+    // Only those are checked, so documents saved before a check existed can
+    // still be updated.
+    function changedKeys() {
+      return request.resource.data.diff(resource == null ? {} : resource.data).affectedKeys();
+    }
+
+    function isStringUpTo(value, max) {
+      return value is string && value.size() <= max;
+    }
+
+    // Sizes match the app's caps with room to spare (display names are cut
+    // to 50 characters in the app).
+    function isValidProfile(data, changed) {
+      return changed.hasOnly(['email', 'displayName', 'photoURL', 'appearance', 'createdAt', 'updatedAt'])
+        && (!('email' in changed) || isStringUpTo(data.email, 254))
+        && (!('displayName' in changed) || data.displayName == null || isStringUpTo(data.displayName, 100))
+        && (!('photoURL' in changed) || data.photoURL == null || isStringUpTo(data.photoURL, 2048))
+        && (!('appearance' in changed) || hasValidAppearance(data))
+        && (!('createdAt' in changed) || data.createdAt is timestamp)
+        && (!('updatedAt' in changed) || data.updatedAt is timestamp);
+    }
+
+    // The synced tracker state. Rules can't loop over list items, so each
+    // item is checked by the app (forms and imports) instead.
+    function isValidTracker(data, changed) {
+      return changed.hasOnly(['transactions', 'recurring', 'wallets', 'budgets', 'categories', 'autosave', 'updatedAt'])
+        && (!('transactions' in changed) || data.transactions is list)
+        && (!('recurring' in changed) || data.recurring is list)
+        && (!('wallets' in changed) || data.wallets is list)
+        && (!('budgets' in changed) || data.budgets is list)
+        && (!('categories' in changed) || data.categories is list)
+        && (!('autosave' in changed) || data.autosave is bool)
+        && (!('updatedAt' in changed) || data.updatedAt is timestamp);
+    }
+
     // ── Users ──────────────────────────────────────────────────────────────
     // One document per account holding the public profile (email, display
     // name, photo URL). A user may only ever touch their own document.
@@ -33,8 +69,8 @@ service cloud.firestore {
       allow read: if isOwner(userId);
       allow create: if isOwner(userId)
                     && request.resource.data.keys().hasAll(['email', 'createdAt'])
-                    && hasValidAppearance(request.resource.data);
-      allow update: if isOwner(userId) && hasValidAppearance(request.resource.data);
+                    && isValidProfile(request.resource.data, changedKeys());
+      allow update: if isOwner(userId) && isValidProfile(request.resource.data, changedKeys());
       // Account deletion goes through the `deleteAccount` Cloud Function, which
       // uses the Admin SDK and bypasses these rules. Clients cannot self-delete
       // their profile doc directly (keeps cleanup atomic across Auth/Storage).
@@ -44,7 +80,11 @@ service cloud.firestore {
       // Stored as a subcollection (one doc, `tracker/state`) so the profile doc
       // stays small and the snapshot listener only watches what it needs.
       match /tracker/{docId} {
-        allow read, write: if isOwner(userId);
+        allow read: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+                              && docId == 'state'
+                              && isValidTracker(request.resource.data, changedKeys());
+        allow delete: if isOwner(userId) && docId == 'state';
       }
     }
 

@@ -10,9 +10,22 @@ export function downloadFile(content: BlobPart, filename: string, type: string):
   URL.revokeObjectURL(url);
 }
 
-/** Opens the file picker and resolves with the chosen file's text (null if cancelled). */
+// Far more than any real backup or CSV; anything bigger isn't read at all.
+export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
+
+/** A chosen file over MAX_IMPORT_BYTES; the message is shown as is. */
+export class FileTooLargeError extends Error {
+  constructor() {
+    super("That file is over 5 MB, too big to be an Expense Tracker file.");
+  }
+}
+
+/**
+ * Opens the file picker and resolves with the chosen file's text (null if
+ * cancelled). Rejects with FileTooLargeError for files over 5 MB.
+ */
 export function pickTextFile(accept: string): Promise<{ name: string; text: string } | null> {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const input = document.createElement("input");
     input.type = "file";
     input.accept = accept;
@@ -20,7 +33,12 @@ export function pickTextFile(accept: string): Promise<{ name: string; text: stri
     input.onchange = async () => {
       const file = input.files?.[0];
       input.remove();
-      resolve(file ? { name: file.name, text: await file.text() } : null);
+      if (file && file.size > MAX_IMPORT_BYTES) return reject(new FileTooLargeError());
+      try {
+        resolve(file ? { name: file.name, text: await file.text() } : null);
+      } catch (err) {
+        reject(err);
+      }
     };
     input.oncancel = () => {
       input.remove();

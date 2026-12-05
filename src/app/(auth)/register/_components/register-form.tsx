@@ -7,6 +7,8 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { toast } from "sonner";
 
+import { MAX_EMAIL } from "@/config/limits";
+import { emailField, newPasswordField } from "@/lib/auth-schemas";
 import { signUp, signInWithGoogle } from "@/lib/firebase/auth";
 import { deliverVerificationEmail } from "@/lib/firebase/email-delivery";
 import { getAuthErrorMessage } from "@/lib/firebase/errors";
@@ -26,11 +28,8 @@ import { cn } from "@/lib/utils";
 
 const registerSchema = z
   .object({
-    email: z
-      .string()
-      .min(1, "Email is required.")
-      .email("Enter a valid email address."),
-    password: z.string().min(6, "Use at least 6 characters."),
+    email: emailField,
+    password: newPasswordField,
     confirmPassword: z.string().min(1, "Please confirm your password."),
     acceptTerms: z.boolean().refine((v) => v, {
       message: "You must agree to the Privacy Policy and Terms to continue.",
@@ -59,7 +58,7 @@ export function RegisterForm() {
       // profile doc is created by the AuthProvider once auth state updates.
       try {
         await deliverVerificationEmail();
-        toast.success("Account created — check your email to verify it.");
+        toast.success("Account created. Check your email to verify it.");
       } catch {
         toast.success("Account created.");
       }
@@ -106,6 +105,7 @@ export function RegisterForm() {
             placeholder="email@example.com"
             aria-invalid={!!errors.email}
             autoComplete="email"
+            maxLength={MAX_EMAIL}
             disabled={busy}
             {...register("email")}
           />
